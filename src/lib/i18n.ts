@@ -30,6 +30,10 @@ const pt = {
   notes: 'Notas',
   notesPlaceholder: 'Observações (opcional)',
   confirmMovement: 'Confirmar Movimento',
+  confirmAction: (tipo: string, n: number, cesta: string, destino: string) =>
+    tipo === 'entrada' ? `Dar entrada de ${n} un. em ${cesta}`
+      : tipo === 'saida' ? `Retirar ${n} un. de ${cesta}`
+      : `Transferir ${n} un. para ${destino}`,
   registering: 'A registar...',
   inCesta: 'Na cesta:',
   searchModel: 'Pesquisar modelo...',
@@ -157,6 +161,10 @@ const en: typeof pt = {
   notes: 'Notes',
   notesPlaceholder: 'Observations (optional)',
   confirmMovement: 'Confirm Movement',
+  confirmAction: (tipo: string, n: number, cesta: string, destino: string) =>
+    tipo === 'entrada' ? `Add ${n} to ${cesta}`
+      : tipo === 'saida' ? `Remove ${n} from ${cesta}`
+      : `Move ${n} to ${destino}`,
   registering: 'Registering...',
   inCesta: 'In cesta:',
   searchModel: 'Search model...',

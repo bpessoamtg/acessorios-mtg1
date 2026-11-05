@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { MOVEMENT_TYPES } from '@/lib/constants';
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from 'lucide-react';
+import { shortCesta } from '@/lib/display';
 import { getTranslations } from '@/lib/i18n';
 import ComboboxField from '@/components/ComboboxField';
 import { useModelOptions, useCestaOptions, useFiadaOptions } from '@/hooks/useFieldOptions';
@@ -26,13 +28,12 @@ import {
 
 const GENERIC_MODELS = ['CIBR0000G', 'CIDIV000G', 'CITR0000G'];
 
-const getCardColorClass = (tipo: string) => {
-  switch (tipo) {
-    case 'entrada': return 'bg-success/10 border-success/30';
-    case 'saida': return 'bg-destructive/10 border-destructive/30';
-    case 'transferencia': return 'bg-primary/10 border-primary/30';
-    default: return '';
-  }
+// Cada tipo com a sua cor e ícone, como no Histórico (só no botão escolhido,
+// na barra à esquerda do formulário e no botão de confirmar)
+const TYPE_STYLE: Record<string, { icon: typeof ArrowDownToLine; on: string; stripe: string; button: string }> = {
+  entrada: { icon: ArrowDownToLine, on: 'border-success bg-success/10 text-success', stripe: 'border-l-success', button: 'bg-success hover:bg-success/90 text-success-foreground' },
+  saida: { icon: ArrowUpFromLine, on: 'border-destructive bg-destructive/10 text-destructive', stripe: 'border-l-destructive', button: 'bg-destructive hover:bg-destructive/90 text-destructive-foreground' },
+  transferencia: { icon: ArrowLeftRight, on: 'border-primary bg-primary/10 text-primary', stripe: 'border-l-primary', button: '' },
 };
 
 const MovementTab = () => {
@@ -221,25 +222,31 @@ const MovementTab = () => {
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-4 max-w-2xl mx-auto">
       <div className="grid grid-cols-3 gap-2">
-        {MOVEMENT_TYPES.map((mt) => (
-          <button
-            key={mt.value}
-            onClick={() => setTipo(mt.value)}
-            className={`flex flex-col items-center p-3 rounded-xl border-2 transition-all ${
-              tipo === mt.value ? 'border-primary bg-primary/10' : 'border-border bg-card'
-            }`}
-          >
-            <span className="text-xl">{mt.icon}</span>
-            <span className="text-xs font-semibold mt-1 text-foreground">
-              {mt.value === 'entrada' ? t.entry : mt.value === 'saida' ? t.exit : t.transfer}
-            </span>
-          </button>
-        ))}
+        {MOVEMENT_TYPES.map((mt) => {
+          const st = TYPE_STYLE[mt.value];
+          const Icon = st.icon;
+          return (
+            <button
+              key={mt.value}
+              type="button"
+              aria-pressed={tipo === mt.value}
+              onClick={() => setTipo(mt.value)}
+              className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-colors ${
+                tipo === mt.value ? st.on : 'border-border bg-card text-muted-foreground'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className={`text-xs font-semibold ${tipo === mt.value ? '' : 'text-foreground'}`}>
+                {mt.value === 'entrada' ? t.entry : mt.value === 'saida' ? t.exit : t.transfer}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <Card className={`border-2 transition-colors ${getCardColorClass(tipo)}`}>
+      <Card className={`border-l-4 ${TYPE_STYLE[tipo]?.stripe ?? ''}`}>
         <CardHeader className="pb-3">
           <CardTitle className="text-base text-foreground">
             {tipo === 'entrada' ? t.registerEntry : tipo === 'saida' ? t.registerExit : t.registerTransfer}
@@ -264,10 +271,26 @@ const MovementTab = () => {
               />
             </div>
 
+            {/* O que está na cesta: tocar num modelo escolhe-o */}
             {cestaContents.length > 0 && (
-              <div className="bg-muted/50 rounded-lg p-2 text-xs text-muted-foreground">
-                <span className="font-semibold">{t.inCesta}</span>{' '}
-                {cestaContents.map((c) => `${c.modelo} (${c.quantidade}un)`).join(', ')}
+              <div className="grid gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">{t.inCesta}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {cestaContents.map((c, i) => (
+                    <button
+                      key={`${c.modelo}-${c.fiada}-${i}`}
+                      type="button"
+                      onClick={() => setModelo(c.modelo)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                        modelo === c.modelo ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/50 text-foreground hover:bg-muted'
+                      }`}
+                    >
+                      <span className="font-mono-app font-semibold">{c.modelo}</span>
+                      {c.fiada && <span className="font-mono-app text-muted-foreground">{c.fiada}</span>}
+                      <span className="font-bold tabular-nums">{c.quantidade}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -320,8 +343,13 @@ const MovementTab = () => {
               />
             </div>
 
-            <Button type="submit" className="w-full h-14 text-base font-bold" disabled={isSubmitting}>
-              {isSubmitting ? t.registering : t.confirmMovement}
+            {/* O botão diz o que vai acontecer: "Retirar 24 un. de CB347" */}
+            <Button type="submit" className={`w-full h-14 text-base font-bold ${TYPE_STYLE[tipo]?.button ?? ''}`} disabled={isSubmitting}>
+              {isSubmitting
+                ? t.registering
+                : parseInt(quantidade) > 0 && cesta && (!isTransfer || cestaDestino)
+                  ? t.confirmAction(tipo, parseInt(quantidade), [fiada, shortCesta(cesta)].filter(Boolean).join(' '),[fiadaDestino, shortCesta(cestaDestino)].filter(Boolean).join(' '))
+                  : t.confirmMovement}
             </Button>
           </form>
         </CardContent>

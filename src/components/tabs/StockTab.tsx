@@ -5,7 +5,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2, Download, Plus, ChevronDown, MapPin } from 'lucide-react';
+import { Search, Loader2, Download, Plus, ChevronDown } from 'lucide-react';
+import { linesByFiada, shortCesta } from '@/lib/display';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
@@ -114,7 +115,7 @@ const StockTab = () => {
   }
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-3 max-w-2xl mx-auto">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">{t.stockOverview}</h2>
         <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full">
@@ -143,23 +144,19 @@ const StockTab = () => {
         />
       </div>
 
-      <Card className="p-3 bg-primary/5 border-primary/20">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">
-            {filter ? t.filteredSubtotal : t.globalTotal}
-          </span>
-          <span className="text-lg font-bold text-primary">{totalStock} un.</span>
-        </div>
-      </Card>
+      <div className="flex items-baseline justify-between px-1">
+        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          {filter ? t.filteredSubtotal : t.globalTotal}
+        </span>
+        <span className="text-2xl font-extrabold tabular-nums text-foreground">
+          {totalStock} <span className="text-sm font-semibold text-muted-foreground">un.</span>
+        </span>
+      </div>
 
       <div className="space-y-2">
         {filtered.map((item) => {
           const isOpen = open.has(item.modelo);
-          const lines = isOpen
-            ? rawData
-                .filter((r) => r.modelo === item.modelo)
-                .sort((a, b) => (a.fiada || '').localeCompare(b.fiada || '') || a.cesta.localeCompare(b.cesta))
-            : [];
+          const groups = isOpen ? linesByFiada(rawData.filter((r) => r.modelo === item.modelo)) : [];
           return (
             <Card key={item.modelo} className="overflow-hidden">
               <button
@@ -176,28 +173,31 @@ const StockTab = () => {
                 className="w-full p-3 flex items-center justify-between text-left"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-sm text-foreground font-mono-app truncate">{item.modelo}</p>
+                  <p className="font-bold text-sm text-foreground font-mono-app break-all">{item.modelo}</p>
                   {item.cod_sap && (
-                    <p className="text-xs text-muted-foreground truncate">{item.cod_sap}</p>
+                    <p className="text-xs font-mono-app text-foreground/70 truncate">SAP {item.cod_sap}</p>
                   )}
                 </div>
                 <div className="text-right shrink-0 ml-3">
-                  <p className="text-lg font-bold text-foreground">{item.total}</p>
-                  <p className="text-xs text-muted-foreground">{t.locationCount(item.locations)}</p>
+                  <p className="text-xl font-extrabold leading-none tabular-nums text-foreground">{item.total}</p>
+                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t.locationCount(item.locations)}</p>
                 </div>
                 <ChevronDown className={`w-4 h-4 ml-2 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
               </button>
+              {/* Por fiada, pela ordem do parque, como no Procurar */}
               {isOpen && (
-                <div className="px-3 pb-2">
-                  {lines.map((l, i) => (
-                    <div key={i} className="flex items-center gap-2 py-1.5 border-t border-border/50 text-sm">
-                      <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
-                      <span className="text-foreground">
-                        Cesta <span className="font-mono-app font-semibold">{l.cesta}</span>
-                        {' · '}
-                        Fiada <span className="font-mono-app font-semibold">{l.fiada || '?'}</span>
-                      </span>
-                      <span className="ml-auto font-bold text-foreground">{l.quantidade} un.</span>
+                <div className="px-3 pb-1 border-t border-border">
+                  {groups.map(({ fiada, items: lines }) => (
+                    <div key={fiada} className="grid grid-cols-[3.5rem_1fr] gap-3 py-2 border-b border-border/60 last:border-b-0 items-start">
+                      <span className="font-mono-app font-bold text-[15px] text-center rounded-md py-1 bg-foreground text-background">{fiada}</span>
+                      <ul className="grid gap-1">
+                        {lines.map((l, i) => (
+                          <li key={i} className="flex items-center justify-between text-sm min-h-7">
+                            <span className="font-mono-app font-semibold text-foreground">{shortCesta(l.cesta)}</span>
+                            <span className="font-bold tabular-nums text-foreground">{l.quantidade}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ))}
                 </div>
