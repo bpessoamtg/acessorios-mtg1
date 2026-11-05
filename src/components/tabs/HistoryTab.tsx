@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { pt as ptLocale } from 'date-fns/locale';
 import { enUS } from 'date-fns/locale';
-import { Loader2, Download, Undo2, Search } from 'lucide-react';
+import { Loader2, Download, Undo2, Search, ArrowRight, MoreHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { dayKey, daysAgo, shortCesta, shortNote, signedQty } from '@/lib/display';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
@@ -64,15 +66,31 @@ const HistoryTab = () => {
 
   const filteredMovements = movements;
 
+  // Cor e nome de cada tipo: só na barra à esquerda e no número
   const getTypeInfo = (tipo: string) => {
     switch (tipo) {
-      case 'entrada': return { emoji: '📥', label: t.entry, colorClass: 'bg-success/10 border-success/30' };
-      case 'saida': return { emoji: '📤', label: t.exit, colorClass: 'bg-destructive/10 border-destructive/30' };
-      case 'transferencia': return { emoji: '🔄', label: t.transfer, colorClass: 'bg-primary/10 border-primary/30' };
-      case 'estorno': return { emoji: '↩️', label: t.reversal, colorClass: 'bg-warning/10 border-warning/30' };
-      default: return { emoji: '❓', label: tipo, colorClass: 'bg-muted' };
+      case 'entrada': return { label: t.entry, stripe: 'border-l-success', color: 'text-success' };
+      case 'saida': return { label: t.exit, stripe: 'border-l-destructive', color: 'text-destructive' };
+      case 'transferencia': return { label: t.transfer, stripe: 'border-l-primary', color: 'text-primary' };
+      case 'estorno': return { label: t.reversal, stripe: 'border-l-warning', color: 'text-warning-foreground' };
+      default: return { label: tipo, stripe: 'border-l-border', color: 'text-foreground' };
     }
   };
+
+  const now = new Date();
+  const dayLabel = (iso: string) => {
+    const ago = daysAgo(iso, now);
+    const day = format(new Date(iso), isDeepak ? 'EEEE, d MMM' : "EEEE, d 'de' MMM", { locale: dateLocale });
+    return ago === 0 ? `${t.today} · ${day}` : ago === 1 ? `${t.yesterday} · ${day}` : day;
+  };
+
+  // Fiada primeiro, cesta curta: "A14 CB132"
+  const Loc = ({ cesta, fiada }: { cesta: string | null; fiada: string | null }) => (
+    <span className="inline-flex items-baseline gap-1">
+      <span className="font-mono-app font-bold bg-muted rounded px-1.5">{fiada || '?'}</span>
+      <span className="font-mono-app">{shortCesta(cesta)}</span>
+    </span>
+  );
 
   // Um número por estorno: um duplo toque ou um reenvio não estorna duas vezes
   const pedidoEstorno = useRef<{ movimento: string; id: string } | null>(null);
@@ -150,7 +168,7 @@ const HistoryTab = () => {
   }
 
   return (
-    <div className="p-4 space-y-3">
+    <div className="p-4 space-y-2 max-w-2xl mx-auto">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">{t.movementHistory}</h2>
         {isAdmin && (
@@ -165,7 +183,7 @@ const HistoryTab = () => {
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder={isDeepak ? 'Filter by model or cesta...' : 'Filtrar por modelo ou cesta...'}
+          placeholder={isDeepak ? 'Model or basket' : 'Modelo ou cesta'}
           className="h-10 pl-10"
         />
       </div>
@@ -174,49 +192,58 @@ const HistoryTab = () => {
         <p className="text-muted-foreground text-sm text-center py-8">{t.noMovements}</p>
       )}
 
-      {filteredMovements?.map((m) => {
+      {filteredMovements?.map((m, i) => {
         const info = getTypeInfo(m.tipo);
-        const canEstorno = m.tipo !== 'estorno' && !estornados.has(m.id) && !isConsulta(user?.username);
+        const reversed = estornados.has(m.id);
+        const canEstorno = m.tipo !== 'estorno' && !reversed && !isConsulta(user?.username);
+        const newDay = i === 0 || dayKey(filteredMovements[i - 1].created_at) !== dayKey(m.created_at);
+        const moved = m.cesta_destino && (m.cesta_destino !== m.cesta_origem || m.fiada_destino !== m.fiada_origem);
+        const note = shortNote(m.notas);
         return (
-          <Card key={m.id} className={`p-3 border ${info.colorClass}`}>
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-2">
-                  <span>{info.emoji}</span>
-                  <span className="font-semibold text-sm text-foreground">{info.label}</span>
-                  <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">{m.quantidade} un.</span>
-                </div>
-                <p className="text-sm font-medium text-foreground mt-1 font-mono-app">{m.modelo}</p>
-                <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                  {m.tipo === 'transferencia' ? (
-                    <>
-                      <p>{t.from} Cesta {m.cesta_origem} / Fiada {m.fiada_origem}</p>
-                      <p>{t.to} Cesta {m.cesta_destino} / Fiada {m.fiada_destino}</p>
-                    </>
-                  ) : (
-                    <p>Cesta {m.cesta_origem} / Fiada {m.fiada_origem}</p>
-                  )}
-                </div>
-                {m.notas && <p className="text-xs text-muted-foreground mt-1 italic">{m.notas}</p>}
-              </div>
-              <div className="text-right shrink-0 ml-2 flex flex-col items-end gap-1">
-                <p className="text-xs text-muted-foreground">
-                  {format(new Date(m.created_at), 'dd/MM HH:mm', { locale: dateLocale })}
-                </p>
-                <p className="text-xs text-muted-foreground font-medium">{m.utilizador}</p>
+          <Fragment key={m.id}>
+            {newDay && (
+              <p className="pt-2 px-0.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground first-letter:uppercase">
+                {dayLabel(m.created_at)}
+              </p>
+            )}
+            <Card className={`py-2.5 pl-3 pr-2 border-l-4 ${info.stripe} grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 ${reversed ? 'opacity-60' : ''}`}>
+              <p className="font-mono-app font-bold text-sm text-foreground break-all">{m.modelo}</p>
+              <p className={`row-span-2 text-right font-extrabold text-2xl leading-none tabular-nums ${info.color} ${reversed ? 'line-through' : ''}`}>
+                {signedQty(m.tipo, m.quantidade)}
+                <span className="block mt-1 text-[10px] font-semibold tracking-wide uppercase text-muted-foreground no-underline">{info.label}</span>
+              </p>
+              <p className="text-sm text-foreground flex flex-wrap items-center gap-1.5">
+                <Loc cesta={m.cesta_origem} fiada={m.fiada_origem} />
+                {moved && (
+                  <>
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" aria-label={t.to} />
+                    <Loc cesta={m.cesta_destino} fiada={m.fiada_destino} />
+                  </>
+                )}
+              </p>
+              {note && <p className="col-span-2 text-xs text-muted-foreground break-words">{note}</p>}
+              <div className="col-span-2 flex items-center justify-between text-xs text-muted-foreground">
+                <span>
+                  {format(new Date(m.created_at), 'HH:mm')} · {m.utilizador}
+                  {reversed && <span className="ml-1.5 font-semibold text-warning-foreground">· {t.reversed}</span>}
+                </span>
                 {canEstorno && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
-                    onClick={() => setEstornoTarget(m)}
-                  >
-                    <Undo2 className="w-3.5 h-3.5" /> {t.reversal}
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm" className="h-7 w-8 p-0 text-muted-foreground" aria-label={t.moreOptions}>
+                        <MoreHorizontal className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem className="text-destructive focus:text-destructive gap-2" onSelect={() => setEstornoTarget(m)}>
+                        <Undo2 className="w-4 h-4" /> {t.reverseThis}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </div>
-            </div>
-          </Card>
+            </Card>
+          </Fragment>
         );
       })}
 

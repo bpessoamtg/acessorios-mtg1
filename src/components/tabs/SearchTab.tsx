@@ -4,11 +4,12 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Search, MapPin, Loader2, Pencil, Check, X } from 'lucide-react';
+import { Search, Loader2, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { getTranslations } from '@/lib/i18n';
 import { useCestaOptions } from '@/hooks/useFieldOptions';
 import { normalizeCesta } from '@/lib/inventory';
+import { linesByFiada, shortCesta } from '@/lib/display';
 import { corrigirLinha } from '@/lib/movimentos';
 
 const SearchTab = () => {
@@ -127,7 +128,7 @@ const SearchTab = () => {
   };
 
   return (
-    <div className="p-4 space-y-4">
+    <div className="p-4 space-y-3 max-w-2xl mx-auto">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
         <Input
@@ -159,86 +160,89 @@ const SearchTab = () => {
       {Object.entries(grouped).map(([modelo, items]) => {
         const totalQty = items!.reduce((sum, i) => sum + i.quantidade, 0);
         return (
-          <Card key={modelo} className="p-4">
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <h3 className="font-bold text-sm text-foreground font-mono-app">{modelo}</h3>
-                {items?.[0]?.cod_sap && (
-                  <p className="text-xs text-muted-foreground">{items[0].cod_sap}</p>
-                )}
-              </div>
-              <span className="bg-primary/10 text-primary text-xs font-bold px-2 py-1 rounded-full">
-                Total: {totalQty} un.
-              </span>
-            </div>
-            {items?.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center gap-2 py-1.5 border-t border-border/50">
-                <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span className="text-sm text-foreground">
-                  Cesta <span className="font-mono-app font-semibold">{item.cesta}</span>
-                  {' · '}
-                  Fiada <span className="font-mono-app font-semibold">{item.fiada || '?'}</span>
+          <Card key={modelo} className="p-3">
+            {/* Total grande; o SAP legível por baixo do modelo */}
+            <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 pb-2 border-b border-border">
+              <h3 className="font-bold text-base text-foreground font-mono-app break-all">{modelo}</h3>
+              <p className="row-span-2 text-right font-extrabold text-2xl leading-none tabular-nums text-foreground">
+                {totalQty}
+                <span className="block mt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t.placesCount(items!.length)}
                 </span>
-                {(() => {
-                  const key = `${item.modelo}|${item.cesta}|${item.fiada || ''}`;
-                  const ovs = ovMatches[key];
-                  return ovs && ovs.length > 0 ? (
-                    <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-mono-app">
-                      {ovs.join(', ')}
-                    </span>
-                  ) : null;
-                })()}
-                {editingId === item.id ? (
-                  <div className="ml-auto flex items-center gap-1">
-                    <Input
-                      value={editCesta}
-                      onChange={(e) => setEditCesta(e.target.value)}
-                      list="search-cesta-options"
-                      placeholder="Cesta"
-                      aria-label="Cesta"
-                      autoComplete="off"
-                      className="h-7 w-28 text-sm font-mono-app"
-                    />
-                    <Input
-                      value={editFiada}
-                      onChange={(e) => setEditFiada(e.target.value)}
-                      placeholder="Fiada"
-                      className="h-7 w-14 text-sm font-mono-app"
-                    />
-                    <Input
-                      type="number"
-                      value={editQty}
-                      onChange={(e) => setEditQty(e.target.value)}
-                      className="h-7 w-16 text-sm font-mono-app text-right"
-                      min="0"
-                    />
-                    <button
-                      onClick={() => handleSave(item.id, item.cesta)}
-                      disabled={isSaving}
-                      className="p-1 text-green-600 hover:bg-green-50 rounded transition-colors"
-                    >
-                      <Check className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setEditingId(null)}
-                      className="p-1 text-destructive hover:bg-destructive/10 rounded transition-colors"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="ml-auto flex items-center gap-1">
-                    <span className="text-sm font-bold text-foreground">{item.quantidade} un.</span>
-                    {isAdmin && (
-                      <button
-                        onClick={() => { setEditingId(item.id); setEditQty(String(item.quantidade)); setEditFiada(item.fiada || ''); setEditCesta(item.cesta); }}
-                        className="p-1 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
+              </p>
+              <p className="text-xs font-mono-app text-foreground/70">{items?.[0]?.cod_sap ? `SAP ${items[0].cod_sap}` : ' '}</p>
+            </div>
+            {/* Por fiada, pela ordem do parque: é o percurso de quem vai buscar */}
+            {linesByFiada(items!).map(({ fiada, items: lines }) => (
+              <div key={fiada} className="grid grid-cols-[3.5rem_1fr] gap-3 py-2 border-b border-border/60 last:border-b-0 items-start">
+                <span className="font-mono-app font-bold text-[15px] text-center rounded-md py-1 bg-foreground text-background">{fiada}</span>
+                <ul className="grid gap-1">
+                  {lines.map((item) => {
+                    const ovs = ovMatches[`${item.modelo}|${item.cesta}|${item.fiada || ''}`];
+                    return editingId === item.id ? (
+                      <li key={item.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-1">
+                        <Input
+                          value={editCesta}
+                          onChange={(e) => setEditCesta(e.target.value)}
+                          list="search-cesta-options"
+                          placeholder="Cesta"
+                          aria-label="Cesta"
+                          autoComplete="off"
+                          className="col-span-3 h-9 text-sm font-mono-app min-w-0"
+                        />
+                        <Input
+                          value={editFiada}
+                          onChange={(e) => setEditFiada(e.target.value)}
+                          placeholder="Fiada"
+                          aria-label="Fiada"
+                          className="h-9 text-sm font-mono-app"
+                        />
+                        <Input
+                          type="number"
+                          value={editQty}
+                          onChange={(e) => setEditQty(e.target.value)}
+                          aria-label={t.quantity}
+                          className="h-9 text-sm font-mono-app text-right"
+                          min="0"
+                        />
+                        <span className="flex">
+                          <button
+                            onClick={() => handleSave(item.id, item.cesta)}
+                            disabled={isSaving}
+                            aria-label="OK"
+                            className="p-1.5 text-success hover:bg-success/10 rounded transition-colors"
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setEditingId(null)}
+                            aria-label={t.cancel}
+                            className="p-1.5 text-destructive hover:bg-destructive/10 rounded transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </span>
+                      </li>
+                    ) : (
+                      <li key={item.id} className="flex items-center gap-2 text-sm min-h-7">
+                        <span className="font-mono-app font-semibold text-foreground">{shortCesta(item.cesta)}</span>
+                        {ovs && ovs.length > 0 && (
+                          <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-mono-app">{ovs.join(', ')}</span>
+                        )}
+                        <span className="ml-auto font-bold tabular-nums text-foreground">{item.quantidade}</span>
+                        {isAdmin && (
+                          <button
+                            onClick={() => { setEditingId(item.id); setEditQty(String(item.quantidade)); setEditFiada(item.fiada || ''); setEditCesta(item.cesta); }}
+                            aria-label="Corrigir"
+                            className="p-1 text-muted-foreground/70 hover:text-primary hover:bg-primary/10 rounded transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             ))}
           </Card>
