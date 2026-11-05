@@ -37,32 +37,33 @@ const HistoryTab = () => {
   const isDeepak = user?.username === 'Deepak';
   const dateLocale = isDeepak ? enUS : ptLocale;
 
+  // A pesquisa corre na base de dados: filtrar só as últimas 100 linhas escondia
+  // os movimentos mais antigos de uma cesta ou de um modelo.
+  const search = filter.trim().replace(/[,()*%\\]/g, ' ').trim();
+
   const { data: movements, isLoading } = useQuery({
-    queryKey: ['movements'],
+    queryKey: ['movements', search],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('movements')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
+      let query = supabase.from('movements').select('*').order('created_at', { ascending: false });
+      if (search) {
+        query = query
+          .or(`modelo.ilike.%${search}%,cesta_origem.ilike.%${search}%,cesta_destino.ilike.%${search}%`)
+          .limit(300);
+      } else {
+        query = query.limit(100);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       return data;
     },
     refetchInterval: 5000,
+    placeholderData: (previous) => previous,
   });
 
   // Movimentos que já têm estorno (ligação gravada a partir de 2026-10-20)
   const estornados = new Set((movements || []).map((m: any) => m.estorno_de).filter(Boolean));
 
-  const filteredMovements = movements?.filter((m) => {
-    if (!filter) return true;
-    const q = filter.toLowerCase();
-    return (
-      m.modelo.toLowerCase().includes(q) ||
-      (m.cesta_origem && m.cesta_origem.toLowerCase().includes(q)) ||
-      (m.cesta_destino && m.cesta_destino.toLowerCase().includes(q))
-    );
-  });
+  const filteredMovements = movements;
 
   const getTypeInfo = (tipo: string) => {
     switch (tipo) {
