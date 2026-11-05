@@ -66,10 +66,12 @@ const pt = {
   // Search tab
   searchPlaceholder: 'Pesquisar modelo, cesta, fiada ou SAP...',
   noResults: 'Nenhum resultado encontrado',
+  searchHint: 'Escreva pelo menos 2 letras ou números: modelo (CLO1B05S075), cesta (CB347), fiada (A18), código SAP ou OV (7 dígitos).',
+  correctionNoNetwork: 'Sem rede — a correção NÃO ficou gravada',
   updatedSuccess: 'Atualizado com sucesso',
   updateError: 'Erro ao atualizar',
   invalidQty: 'Quantidade inválida',
-  invalidCesta: 'Indique a cesta',
+  invalidCesta: 'Indique a cesta e a fiada',
 
   // Stock tab
   stockOverview: 'Visão Global de Stock',
@@ -184,10 +186,12 @@ const en: typeof pt = {
 
   searchPlaceholder: 'Search model, cesta, fiada or SAP...',
   noResults: 'No results found',
+  searchHint: 'Type at least 2 letters or digits: model (CLO1B05S075), basket (CB347), row (A18), SAP code or sales order (7 digits).',
+  correctionNoNetwork: 'No network — the correction was NOT saved',
   updatedSuccess: 'Updated successfully',
   updateError: 'Error updating',
   invalidQty: 'Invalid quantity',
-  invalidCesta: 'Enter the basket',
+  invalidCesta: 'Enter the basket and row',
 
   stockOverview: 'Stock Overview',
   models: 'models',

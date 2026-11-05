@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2, Download, Upload, Plus } from 'lucide-react';
+import { Search, Loader2, Download, Plus, ChevronDown, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
@@ -23,7 +23,8 @@ const StockTab = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState('');
-  const [isImporting, setIsImporting] = useState(false);
+  // Modelos abertos: mostram em que cestas e fiadas estão
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [showAddModel, setShowAddModel] = useState(false);
   const [newModelo, setNewModelo] = useState('');
   const [newCodSap, setNewCodSap] = useState('');
@@ -31,7 +32,7 @@ const StockTab = () => {
   const isAdmin = user?.username === 'Admin';
   const t = getTranslations(user?.username);
 
-  const { data: stockData, isLoading, refetch } = useQuery({
+  const { data: stockData, isLoading } = useQuery({
     queryKey: ['stock-overview'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -50,7 +51,6 @@ const StockTab = () => {
       }
       return { summary: Object.values(grouped).sort((a, b) => a.modelo.localeCompare(b.modelo)), raw: data };
     },
-    refetchInterval: 10000,
   });
 
   const summary = stockData?.summary || [];
@@ -105,50 +105,6 @@ const StockTab = () => {
     toast.success(t.exportDone);
   };
 
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsImporting(true);
-
-    try {
-      const buffer = await file.arrayBuffer();
-      const wb = XLSX.read(buffer);
-      const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws);
-
-      const items = rows.map((row) => ({
-        modelo: String(row['Modelo'] || row['modelo'] || ''),
-        cod_sap: String(row['Cod SAP'] || row['cod_sap'] || row['Cod_SAP'] || row['COD_SAP'] || '') || null,
-        cesta: String(row['Cesta'] || row['cesta'] || row['Cesta/palete'] || row['Cesta/Palete'] || ''),
-        fiada: String(row['Fiada'] || row['fiada'] || '') || null,
-        quantidade: parseInt(String(row['Quantidade'] || row['quantidade'] || row['Stock'] || row['stock'] || '0')) || 0,
-      })).filter((i) => i.modelo && i.cesta);
-
-      if (items.length === 0) {
-        toast.error(t.noValidData);
-        setIsImporting(false);
-        return;
-      }
-
-      await supabase.from('stock_items').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-
-      for (let i = 0; i < items.length; i += 100) {
-        const batch = items.slice(i, i + 100);
-        const { error } = await supabase.from('stock_items').insert(batch);
-        if (error) throw error;
-      }
-
-      toast.success(t.importSuccess(items.length));
-      refetch();
-    } catch (error) {
-      console.error(error);
-      toast.error(t.importError);
-    } finally {
-      setIsImporting(false);
-      e.target.value = '';
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center p-12">
@@ -170,16 +126,6 @@ const StockTab = () => {
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={handleExport} className="gap-1.5">
             <Download className="w-4 h-4" /> {t.exportBtn}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5 relative" disabled={isImporting}>
-            <Upload className="w-4 h-4" /> {isImporting ? t.importing : t.importBtn}
-            <input
-              type="file"
-              accept=".xlsx,.xls"
-              onChange={handleImport}
-              className="absolute inset-0 opacity-0 cursor-pointer"
-              disabled={isImporting}
-            />
           </Button>
           <Button variant="outline" size="sm" onClick={() => setShowAddModel(true)} className="gap-1.5">
             <Plus className="w-4 h-4" /> {t.addNewModel}
@@ -207,20 +153,58 @@ const StockTab = () => {
       </Card>
 
       <div className="space-y-2">
-        {filtered.map((item) => (
-          <Card key={item.modelo} className="p-3 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-sm text-foreground font-mono-app truncate">{item.modelo}</p>
-              {item.cod_sap && (
-                <p className="text-xs text-muted-foreground truncate">{item.cod_sap}</p>
+        {filtered.map((item) => {
+          const isOpen = open.has(item.modelo);
+          const lines = isOpen
+            ? rawData
+                .filter((r) => r.modelo === item.modelo)
+                .sort((a, b) => (a.fiada || '').localeCompare(b.fiada || '') || a.cesta.localeCompare(b.cesta))
+            : [];
+          return (
+            <Card key={item.modelo} className="overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() =>
+                  setOpen((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(item.modelo)) next.delete(item.modelo);
+                    else next.add(item.modelo);
+                    return next;
+                  })
+                }
+                className="w-full p-3 flex items-center justify-between text-left"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-sm text-foreground font-mono-app truncate">{item.modelo}</p>
+                  {item.cod_sap && (
+                    <p className="text-xs text-muted-foreground truncate">{item.cod_sap}</p>
+                  )}
+                </div>
+                <div className="text-right shrink-0 ml-3">
+                  <p className="text-lg font-bold text-foreground">{item.total}</p>
+                  <p className="text-xs text-muted-foreground">{t.locationCount(item.locations)}</p>
+                </div>
+                <ChevronDown className={`w-4 h-4 ml-2 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {isOpen && (
+                <div className="px-3 pb-2">
+                  {lines.map((l, i) => (
+                    <div key={i} className="flex items-center gap-2 py-1.5 border-t border-border/50 text-sm">
+                      <MapPin className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <span className="text-foreground">
+                        Cesta <span className="font-mono-app font-semibold">{l.cesta}</span>
+                        {' · '}
+                        Fiada <span className="font-mono-app font-semibold">{l.fiada || '?'}</span>
+                      </span>
+                      <span className="ml-auto font-bold text-foreground">{l.quantidade} un.</span>
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
-            <div className="text-right shrink-0 ml-3">
-              <p className="text-lg font-bold text-foreground">{item.total}</p>
-              <p className="text-xs text-muted-foreground">{t.locationCount(item.locations)}</p>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
       </div>
 
       <Dialog open={showAddModel} onOpenChange={setShowAddModel}>

@@ -55,3 +55,20 @@ export const estornarMovimento = async (pedidoId: string, movimentoId: string) =
 // Várias linhas do mesmo modelo na mesma cesta e fiada são paletes: conta o total
 export const totalNaCesta = (conteudo: { modelo: string; fiada: string | null; quantidade: number }[], modelo: string, fiada: string) =>
   conteudo.filter((c) => c.modelo === modelo && c.fiada === fiada).reduce((s, c) => s + (c.quantidade || 0), 0);
+
+// Correção de uma linha de stock pelo Admin no Procurar: fica no Histórico como
+// transferência (outra cesta ou fiada) e/ou entrada ou saída (outra quantidade)
+export const corrigirLinha = async (pedidoId: string, stockId: string, cesta: string, fiada: string, quantidade: number) => {
+  const { data, error } = await db.rpc('parque_corrigir_linha', {
+    p_pedido_id: pedidoId,
+    p_stock_id: stockId,
+    p_cesta: cesta,
+    p_fiada: fiada,
+    p_quantidade: quantidade,
+  });
+  if (error) {
+    if ((error.message || '').includes('sem_alteracoes')) return { ok: true as const, data: { movimentos: 0 } };
+    return { ok: false as const, erro: tipoDeErro(error, navigator.onLine), error };
+  }
+  return { ok: true as const, data };
+};

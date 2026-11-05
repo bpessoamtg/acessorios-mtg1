@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { getTranslations } from '@/lib/i18n';
 import { useCestaOptions } from '@/hooks/useFieldOptions';
 import { normalizeCesta } from '@/lib/inventory';
+import { corrigirLinha } from '@/lib/movimentos';
 
 const SearchTab = () => {
   const [search, setSearch] = useState('');
@@ -98,16 +99,26 @@ const SearchTab = () => {
       toast.error(t.invalidCesta);
       return;
     }
+    const fiada = editFiada.trim().toUpperCase();
+    if (!fiada) {
+      toast.error(t.invalidCesta);
+      return;
+    }
     setIsSaving(true);
     try {
-      if (qty === 0) {
-        await supabase.from('stock_items').delete().eq('id', itemId);
-      } else {
-        await supabase.from('stock_items').update({ quantidade: qty, fiada: editFiada || null, cesta }).eq('id', itemId);
+      // Fica no Histórico como transferência e/ou entrada ou saída, e pode ser
+      // estornado de lá
+      const r = await corrigirLinha(crypto.randomUUID(), itemId, cesta, fiada, qty);
+      if (!r.ok) {
+        console.error(r.error);
+        toast.error(r.erro === 'sem_rede' ? t.correctionNoNetwork : r.erro === 'sem_permissao' ? t.sessionExpired : t.updateError);
+        return;
       }
-      toast.success(t.updatedSuccess);
+      if (r.data?.movimentos) toast.success(t.updatedSuccess);
       setEditingId(null);
       queryClient.invalidateQueries({ queryKey: ['search-stock'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['movements'] });
     } catch {
       toast.error(t.updateError);
     } finally {
@@ -135,6 +146,10 @@ const SearchTab = () => {
         <div className="flex justify-center py-8">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
+      )}
+
+      {search.trim().length < 2 && (
+        <p className="text-center text-muted-foreground text-sm py-8 px-4">{t.searchHint}</p>
       )}
 
       {search.length >= 2 && !isLoading && Object.keys(grouped).length === 0 && (

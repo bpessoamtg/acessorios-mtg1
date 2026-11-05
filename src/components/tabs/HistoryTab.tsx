@@ -56,7 +56,6 @@ const HistoryTab = () => {
       if (error) throw error;
       return data;
     },
-    refetchInterval: 5000,
     placeholderData: (previous) => previous,
   });
 
