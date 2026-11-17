@@ -11,6 +11,7 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from 'lucide-react';
 import { shortCesta } from '@/lib/display';
 import { getTranslations } from '@/lib/i18n';
 import ComboboxField from '@/components/ComboboxField';
+import ScanCestaButton from '@/components/ScanCestaButton';
 import { useModelOptions, useCestaOptions, useFiadaOptions } from '@/hooks/useFieldOptions';
 import { useCestaContents } from '@/hooks/useCestaContents';
 import { isSameLocation, wholeCestaQuantity } from '@/lib/transfer';
@@ -221,6 +222,10 @@ const MovementTab = () => {
     }
   };
 
+  // Escrita, escolhida da lista ou lida do QR: a cesta muda da mesma maneira
+  const pickCesta = (v: string) => { qtyEdited.current = false; setCesta(v); setFiada(''); setModelo(''); };
+  const pickCestaDestino = (v: string) => { destEdited.current = true; setCestaDestino(v); };
+
   return (
     <div className="p-4 space-y-4 max-w-2xl mx-auto">
       <div className="grid grid-cols-3 gap-2">
@@ -254,13 +259,15 @@ const MovementTab = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={trySubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[3fr_2fr] gap-3">
               <ComboboxField
                 label={isTransfer ? t.cestaOrigin : t.cesta}
                 value={cesta}
-                onChange={(v) => { qtyEdited.current = false; setCesta(v); setFiada(''); setModelo(''); }}
+                onChange={pickCesta}
                 options={cestaOptions}
                 placeholder="Cesta..."
+                action={<ScanCestaButton onCesta={pickCesta} className="h-10 w-10" />}
+                display={shortCesta}
               />
               <ComboboxField
                 label={isTransfer ? t.fiadaOrigin : t.fiada}
@@ -315,13 +322,15 @@ const MovementTab = () => {
             </div>
 
             {isTransfer && (
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border">
+              <div className="grid grid-cols-[3fr_2fr] gap-3 pt-2 border-t border-border">
                 <ComboboxField
                   label={t.cestaDest}
                   value={cestaDestino}
-                  onChange={(v) => { destEdited.current = true; setCestaDestino(v); }}
+                  onChange={pickCestaDestino}
                   options={cestaOptions}
                   placeholder="Cesta..."
+                  action={<ScanCestaButton onCesta={pickCestaDestino} className="h-10 w-10" />}
+                  display={shortCesta}
                 />
                 <ComboboxField
                   label={t.fiadaDest}

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { ChevronDown } from 'lucide-react';
@@ -9,9 +9,13 @@ interface ComboboxFieldProps {
   onChange: (value: string) => void;
   options: string[];
   placeholder?: string;
+  /** Botão dentro do campo, à direita (a câmara do QR nos campos de cesta). */
+  action?: ReactNode;
+  /** Como mostrar o valor escolhido (as cestas aparecem curtas: CB001). */
+  display?: (value: string) => string;
 }
 
-const ComboboxField = ({ label, value, onChange, options, placeholder }: ComboboxFieldProps) => {
+const ComboboxField = ({ label, value, onChange, options, placeholder, action, display }: ComboboxFieldProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,7 +42,7 @@ const ComboboxField = ({ label, value, onChange, options, placeholder }: Combobo
       <div className="relative">
         <Input
           ref={inputRef}
-          value={isOpen ? search : value}
+          value={isOpen ? search : display ? display(value) : value}
           onChange={(e) => {
             setSearch(e.target.value);
             if (!isOpen) setIsOpen(true);
@@ -48,10 +52,14 @@ const ComboboxField = ({ label, value, onChange, options, placeholder }: Combobo
             setSearch('');
           }}
           placeholder={placeholder}
-          className="h-12 pr-8"
+          className={action ? 'h-12 pr-12' : 'h-12 pr-8'}
           autoComplete="off"
         />
-        <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        {action ? (
+          <div className="absolute right-1 top-1/2 -translate-y-1/2">{action}</div>
+        ) : (
+          <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        )}
       </div>
       {isOpen && (
         <div className="absolute z-50 w-full mt-1 bg-card border border-border rounded-lg shadow-lg max-h-48 overflow-auto">

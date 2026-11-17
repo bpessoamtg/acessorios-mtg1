@@ -11,6 +11,7 @@ import { useCestaOptions } from '@/hooks/useFieldOptions';
 import { normalizeCesta } from '@/lib/inventory';
 import { linesByFiada, shortCesta } from '@/lib/display';
 import { corrigirLinha } from '@/lib/movimentos';
+import ScanCestaButton from '@/components/ScanCestaButton';
 
 const SearchTab = () => {
   const [search, setSearch] = useState('');
@@ -135,8 +136,9 @@ const SearchTab = () => {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t.searchPlaceholder}
-          className="h-12 pl-10 text-base"
+          className="h-12 pl-10 pr-14 text-base"
         />
+        <ScanCestaButton onCesta={setSearch} className="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10" />
       </div>
 
       <datalist id="search-cesta-options">
