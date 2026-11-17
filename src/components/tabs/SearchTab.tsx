@@ -22,7 +22,7 @@ const SearchTab = () => {
   const [isSaving, setIsSaving] = useState(false);
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const isAdmin = user?.username === 'Admin';
+  const isAdmin = user?.role === 'admin';
   const t = getTranslations(user?.username);
   const cestaOptions = useCestaOptions();
 

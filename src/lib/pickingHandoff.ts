@@ -18,11 +18,13 @@ export const PICKING_SESSAO_KEY = 'picking_utilizador';
 /** Sessão deste parque aberta pelo picking, à espera de ser usada aqui. */
 export const HANDOFF_KEY = 'parque_sessao_do_picking';
 
-/** Nome no picking -> nome aqui. Os admins ficam de fora: há dois no picking e
- *  um só "Admin" aqui, por isso não se sabe quem é quem. */
+/** Nome no picking -> nome aqui. Desde 17/11/2026 os dois admins têm o mesmo
+ *  nome e PIN nas duas apps. */
 export const PICKING_PARA_PARQUE: Record<string, string> = {
   Carmona: 'Carmona',
   Deepak: 'Deepak',
+  adminbp: 'Admin BP',
+  adminpc: 'Admin PC',
 };
 
 /** Uma manhã inteira entre entrar no picking e abrir o parque tem de chegar. */

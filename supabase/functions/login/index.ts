@@ -16,11 +16,22 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const emailFor = (username: string) => `${username.toLowerCase()}@warehouse.local`;
+// "Admin BP" -> "admin.bp", "Inventário" -> "inventario": sem espaços nem acentos,
+// para o email interno ser válido. "Admin", "Carmona", "inventario" ficam iguais.
+const slugFor = (username: string) =>
+  username
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "");
 
+const emailFor = (username: string) => `${slugFor(username)}@warehouse.local`;
+
+// Admin, Admin BP, Admin PC… são todos administradores
 const roleFor = (username: string) => {
-  const normalized = username.toLowerCase();
-  if (normalized === "admin") return "admin";
+  const normalized = slugFor(username);
+  if (normalized === "admin" || normalized.startsWith("admin.")) return "admin";
   if (normalized === "inventario") return "inventory";
   return "operator";
 };
@@ -28,7 +39,7 @@ const roleFor = (username: string) => {
 // Supabase Auth requires >= 6 chars; app passwords are short PINs.
 // Derive a deterministic, long internal password instead.
 const authPasswordFor = async (username: string, password: string) => {
-  const data = new TextEncoder().encode(`${username.toLowerCase()}:${password}:${SERVICE_ROLE_KEY}`);
+  const data = new TextEncoder().encode(`${slugFor(username)}:${password}:${SERVICE_ROLE_KEY}`);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, "0"))

@@ -31,12 +31,12 @@ const langOf = (name: string | null): InvLang => OPERATORS.find((o) => o.name ==
 
 const InventoryTab = () => {
   const { user } = useAuth();
-  const isAdmin = user?.username === 'Admin';
+  const isAdmin = user?.role === 'admin';
   const inv = useInventory();
 
   // The shared "inventario" login is used by several people on the same phone,
   // so each one says who they are. Admin counts as Admin.
-  const [operator, setOperator] = useState<string | null>(() => (isAdmin ? 'Admin' : readOperator()));
+  const [operator, setOperator] = useState<string | null>(() => (isAdmin ? user?.username ?? 'Admin' : readOperator()));
   const [lang, setLang] = useState<InvLang>(() => langOf(isAdmin ? null : readOperator()));
   const [mode, setMode] = useState<'count' | 'admin'>(isAdmin ? 'admin' : 'count');
   const t = invStrings(lang);

@@ -5,7 +5,15 @@ import { lerHandoff, sairTambemDoPicking } from '@/lib/pickingHandoff';
 
 interface User {
   username: string;
+  /** Perfil gravado pelo login no servidor: admin, inventory ou operator. */
+  role: string;
 }
+
+type SessionUser = { user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> } | null | undefined;
+const toUser = (u: SessionUser): User | null => {
+  const username = (u?.user_metadata?.username as string) ?? '';
+  return username ? { username, role: (u?.app_metadata?.role as string) ?? '' } : null;
+};
 
 interface AuthContextType {
   user: User | null;
@@ -29,17 +37,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        const username = (session.user.user_metadata?.username as string) ?? '';
-        setUser(username ? { username } : null);
-      } else {
-        setUser(null);
-      }
+      setUser(toUser(session?.user));
     });
 
     supabase.auth.getSession().then(async ({ data }) => {
       const session = data.session;
-      let username = (session?.user?.user_metadata?.username as string) ?? '';
+      let atual = toUser(session?.user);
+      const username = atual?.username ?? '';
 
       // Vindo da app de picking com outro utilizador (ou sem nenhum aqui): entra
       // com quem fez login lá. O PIN foi verificado no servidor por este mesmo
@@ -53,11 +57,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!error && novo.session) {
           // Sem isto aparecia por momentos o que estava em cache do utilizador anterior
           queryClient.clear();
-          username = handoff.username;
+          atual = toUser(novo.session.user);
         }
       }
 
-      if (username) setUser({ username });
+      if (atual) setUser(atual);
       setIsLoading(false);
     });
 
@@ -71,13 +75,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       });
       if (error || !data?.access_token || !data?.refresh_token) return false;
 
-      const { error: sessionError } = await supabase.auth.setSession({
+      const { data: sessao, error: sessionError } = await supabase.auth.setSession({
         access_token: data.access_token,
         refresh_token: data.refresh_token,
       });
       if (sessionError) return false;
 
-      setUser({ username: data.username });
+      setUser(toUser(sessao.session?.user) ?? { username: data.username, role: '' });
       return true;
     } catch {
       return false;

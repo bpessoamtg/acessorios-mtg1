@@ -14,8 +14,8 @@ import { getTranslations } from '@/lib/i18n';
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const isAdmin = user?.username === 'Admin';
-  const isInventory = user?.username?.toLowerCase() === 'inventario';
+  const isAdmin = user?.role === 'admin';
+  const isInventory = user?.role === 'inventory';
   // Gestores de produto: só veem onde está o material e o que se fez
   const soVer = isConsulta(user?.username);
   const [activeTab, setActiveTab] = useState<string>(isInventory ? 'inventory' : soVer ? 'search' : 'movement');

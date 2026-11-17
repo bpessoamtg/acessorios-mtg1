@@ -34,7 +34,7 @@ const HistoryTab = () => {
   const [estornoTarget, setEstornoTarget] = useState<any>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [filter, setFilter] = useState('');
-  const isAdmin = user?.username === 'Admin';
+  const isAdmin = user?.role === 'admin';
   const t = getTranslations(user?.username);
   const isDeepak = user?.username === 'Deepak';
   const dateLocale = isDeepak ? enUS : ptLocale;

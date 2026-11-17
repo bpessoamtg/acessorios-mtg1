@@ -30,7 +30,7 @@ const StockTab = () => {
   const [newModelo, setNewModelo] = useState('');
   const [newCodSap, setNewCodSap] = useState('');
   const [isAdding, setIsAdding] = useState(false);
-  const isAdmin = user?.username === 'Admin';
+  const isAdmin = user?.role === 'admin';
   const t = getTranslations(user?.username);
 
   const { data: stockData, isLoading } = useQuery({
