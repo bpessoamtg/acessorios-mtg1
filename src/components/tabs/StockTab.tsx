@@ -115,7 +115,7 @@ const StockTab = () => {
   }
 
   return (
-    <div className="p-4 space-y-3 max-w-2xl mx-auto">
+    <div className="p-4 space-y-3 max-w-2xl mx-auto largo-pc">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">{t.stockOverview}</h2>
         <span className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-full">
@@ -153,12 +153,12 @@ const StockTab = () => {
         </span>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2 lista-pc">
         {filtered.map((item) => {
           const isOpen = open.has(item.modelo);
           const groups = isOpen ? linesByFiada(rawData.filter((r) => r.modelo === item.modelo)) : [];
           return (
-            <Card key={item.modelo} className="overflow-hidden">
+            <Card key={item.modelo} className="overflow-hidden item-pc">
               <button
                 type="button"
                 aria-expanded={isOpen}

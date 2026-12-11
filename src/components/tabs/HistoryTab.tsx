@@ -168,7 +168,7 @@ const HistoryTab = () => {
   }
 
   return (
-    <div className="p-4 space-y-2 max-w-2xl mx-auto">
+    <div className="p-4 space-y-2 max-w-2xl mx-auto largo-pc lista-pc">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">{t.movementHistory}</h2>
         {isAdmin && (
@@ -206,7 +206,7 @@ const HistoryTab = () => {
                 {dayLabel(m.created_at)}
               </p>
             )}
-            <Card className={`py-2.5 pl-3 pr-2 border-l-4 ${info.stripe} grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 ${reversed ? 'opacity-60' : ''}`}>
+            <Card className={`item-pc py-2.5 pl-3 pr-2 border-l-4 ${info.stripe} grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 ${reversed ? 'opacity-60' : ''}`}>
               <p className="font-mono-app font-bold text-sm text-foreground break-all">{m.modelo}</p>
               <p className={`row-span-2 text-right font-extrabold text-2xl leading-none tabular-nums ${info.color} ${reversed ? 'line-through' : ''}`}>
                 {signedQty(m.tipo, m.quantidade)}

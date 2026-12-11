@@ -129,7 +129,7 @@ const SearchTab = () => {
   };
 
   return (
-    <div className="p-4 space-y-3 max-w-2xl mx-auto">
+    <div className="p-4 space-y-3 max-w-2xl mx-auto largo-pc lista-pc">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
         <Input
@@ -162,7 +162,7 @@ const SearchTab = () => {
       {Object.entries(grouped).map(([modelo, items]) => {
         const totalQty = items!.reduce((sum, i) => sum + i.quantidade, 0);
         return (
-          <Card key={modelo} className="p-3">
+          <Card key={modelo} className="p-3 item-pc">
             {/* Total grande; o SAP legível por baixo do modelo */}
             <div className="grid grid-cols-[1fr_auto] items-end gap-x-3 pb-2 border-b border-border">
               <h3 className="font-bold text-base text-foreground font-mono-app break-all">{modelo}</h3>
