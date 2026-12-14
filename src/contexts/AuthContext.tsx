@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { lerHandoff, sairTambemDoPicking } from '@/lib/pickingHandoff';
+import { marcarTurno } from '@/lib/turno';
 
 interface User {
   username: string;
@@ -80,6 +81,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         refresh_token: data.refresh_token,
       });
       if (sessionError) return false;
+      marcarTurno(localStorage);   // conta como identificação para a troca de turno
 
       setUser(toUser(sessao.session?.user) ?? { username: data.username, role: '' });
       return true;

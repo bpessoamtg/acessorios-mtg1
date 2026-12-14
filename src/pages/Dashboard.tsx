@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,6 +11,7 @@ import InventoryTab from '@/components/tabs/InventoryTab';
 import { Package, History, Search, BarChart3, LogOut, Mail, ClipboardCheck, Truck } from 'lucide-react';
 import { PICKING_URL, isConsulta } from '@/lib/constants';
 import { getTranslations } from '@/lib/i18n';
+import { ecraPartilhado, turnoPorConfirmar } from '@/lib/turno';
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
@@ -20,6 +21,23 @@ const Dashboard = () => {
   const soVer = isConsulta(user?.username);
   const [activeTab, setActiveTab] = useState<string>(isInventory ? 'inventory' : soVer ? 'search' : 'movement');
   const t = getTranslations(user?.username);
+
+  // Mudança de turno: num tablet partilhado, o primeiro toque depois das 8h, 16h
+  // ou 0h vai ao picking perguntar quem está a usar (lá, quem fica em horas extra
+  // só põe o PIN) e volta. Nunca com uma janela aberta nem para admins/consulta.
+  useEffect(() => {
+    if (!user || isAdmin || soVer) return;
+    const aoTocar = (ev: PointerEvent) => {
+      if (!ecraPartilhado(window.innerWidth, window.innerHeight)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (!turnoPorConfirmar(localStorage)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.location.href = PICKING_URL + '#turno=parque';
+    };
+    document.addEventListener('pointerdown', aoTocar, true);
+    return () => document.removeEventListener('pointerdown', aoTocar, true);
+  }, [user, isAdmin, soVer]);
 
   const { data: unreadCount } = useQuery({
     queryKey: ['admin-unread-count'],
