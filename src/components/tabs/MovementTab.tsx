@@ -16,6 +16,7 @@ import { useModelOptions, useCestaOptions, useFiadaOptions } from '@/hooks/useFi
 import { useCestaContents } from '@/hooks/useCestaContents';
 import { isSameLocation, wholeCestaQuantity } from '@/lib/transfer';
 import { gravarMovimento, totalNaCesta } from '@/lib/movimentos';
+import { modeloCorresponde } from '@/lib/modelos';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,7 +59,7 @@ const MovementTab = () => {
   const [showCorrectionDialog, setShowCorrectionDialog] = useState(false);
   const [correctedQty, setCorrectedQty] = useState('');
 
-  const modelOptions = useModelOptions();
+  const { modelos: modelOptions, saps: sapsDoModelo } = useModelOptions();
   const cestaOptions = useCestaOptions();
   const fiadaOptions = useFiadaOptions();
   const cestaContents = useCestaContents(cesta);
@@ -307,6 +308,8 @@ const MovementTab = () => {
               onChange={setModelo}
               options={prioritizedModels}
               placeholder={t.searchModel}
+              matches={(m, p) => modeloCorresponde(m, p, sapsDoModelo.get(m))}
+              hint={(m) => (sapsDoModelo.get(m) ?? []).join(' · ')}
             />
 
             <div>

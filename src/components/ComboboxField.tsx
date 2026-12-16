@@ -13,16 +13,20 @@ interface ComboboxFieldProps {
   action?: ReactNode;
   /** Como mostrar o valor escolhido (as cestas aparecem curtas: CB001). */
   display?: (value: string) => string;
+  /** Pesquisa própria (o modelo também se encontra pelo código SAP). */
+  matches?: (option: string, search: string) => boolean;
+  /** Texto pequeno à direita de cada opção (o código SAP do modelo). */
+  hint?: (option: string) => string;
 }
 
-const ComboboxField = ({ label, value, onChange, options, placeholder, action, display }: ComboboxFieldProps) => {
+const ComboboxField = ({ label, value, onChange, options, placeholder, action, display, matches, hint }: ComboboxFieldProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const filtered = options.filter((opt) =>
-    search ? opt.toLowerCase().includes(search.toLowerCase()) : true
+    !search ? true : matches ? matches(opt, search) : opt.toLowerCase().includes(search.toLowerCase())
   ).slice(0, 50);
 
   useEffect(() => {
@@ -75,11 +79,14 @@ const ComboboxField = ({ label, value, onChange, options, placeholder, action, d
                   setIsOpen(false);
                   setSearch('');
                 }}
-                className={`w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors ${
+                className={`w-full text-left px-3 py-2 text-sm hover:bg-muted transition-colors flex items-baseline justify-between gap-3 ${
                   opt === value ? 'bg-primary/10 text-primary font-medium' : 'text-foreground'
                 }`}
               >
-                {opt}
+                <span>{opt}</span>
+                {hint?.(opt) && (
+                  <span className="text-xs font-mono-app text-muted-foreground truncate">{hint(opt)}</span>
+                )}
               </button>
             ))
           )}
