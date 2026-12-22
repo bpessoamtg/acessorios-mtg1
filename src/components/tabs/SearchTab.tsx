@@ -7,11 +7,15 @@ import { Card } from '@/components/ui/card';
 import { Search, Loader2, Pencil, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { getTranslations } from '@/lib/i18n';
+import LoadError from '@/components/LoadError';
 import { useCestaOptions } from '@/hooks/useFieldOptions';
 import { normalizeCesta } from '@/lib/inventory';
 import { linesByFiada, shortCesta } from '@/lib/display';
 import { corrigirLinha } from '@/lib/movimentos';
 import ScanCestaButton from '@/components/ScanCestaButton';
+
+// O servidor devolve no máximo 1000 linhas por pedido; o parque tem cerca de 325
+const MAX_LINHAS = 1000;
 
 const SearchTab = () => {
   const [search, setSearch] = useState('');
@@ -28,23 +32,26 @@ const SearchTab = () => {
 
   const [ovMatches, setOvMatches] = useState<Record<string, string[]>>({});
 
-  const { data: results, isLoading } = useQuery({
-    queryKey: ['search-stock', search],
+  // Vírgulas, parênteses e % têm significado próprio no pedido e davam "sem resultados"
+  const termo = search.replace(/[,()*%\\]/g, ' ').trim();
+
+  const { data: results, isLoading, isError, refetch } = useQuery({
+    queryKey: ['search-stock', termo],
     queryFn: async () => {
-      if (!search || search.length < 2) return [];
+      if (termo.length < 2) return [];
 
       const { data: stockData, error: stockError } = await supabase
         .from('stock_items')
         .select('*')
-        .or(`modelo.ilike.%${search}%,cesta.ilike.%${search}%,fiada.ilike.%${search}%,cod_sap.ilike.%${search}%`)
+        .or(`modelo.ilike.%${termo}%,cesta.ilike.%${termo}%,fiada.ilike.%${termo}%,cod_sap.ilike.%${termo}%`)
         .order('modelo')
-        .limit(50);
+        .limit(MAX_LINHAS);
       if (stockError) throw stockError;
 
       const { data: movData } = await supabase
         .from('movements')
         .select('modelo, cesta_destino, cesta_origem, fiada_destino, fiada_origem, notas, tipo')
-        .ilike('notas', `%OV:${search}%`)
+        .ilike('notas', `%OV:${termo}%`)
         .limit(50);
 
       const ovMap: Record<string, string[]> = {};
@@ -69,7 +76,7 @@ const SearchTab = () => {
             .select('*')
             .in('modelo', missing)
             .order('modelo')
-            .limit(50);
+            .limit(MAX_LINHAS);
           if (extraStock) return [...(stockData || []), ...extraStock];
         }
       } else {
@@ -78,7 +85,7 @@ const SearchTab = () => {
 
       return stockData || [];
     },
-    enabled: search.length >= 2,
+    enabled: termo.length >= 2,
   });
 
   const grouped = (results || []).reduce((acc, item) => {
@@ -151,11 +158,13 @@ const SearchTab = () => {
         </div>
       )}
 
-      {search.trim().length < 2 && (
+      {termo.length < 2 && (
         <p className="text-center text-muted-foreground text-sm py-8 px-4">{t.searchHint}</p>
       )}
 
-      {search.length >= 2 && !isLoading && Object.keys(grouped).length === 0 && (
+      {isError && <LoadError message={t.loadError} retry={t.retry} onRetry={() => refetch()} />}
+
+      {termo.length >= 2 && !isLoading && !isError && Object.keys(grouped).length === 0 && (
         <p className="text-center text-muted-foreground text-sm py-8">{t.noResults}</p>
       )}
 

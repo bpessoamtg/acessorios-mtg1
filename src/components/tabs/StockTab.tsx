@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { getTranslations } from '@/lib/i18n';
+import LoadError from '@/components/LoadError';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 interface StockSummary {
@@ -33,7 +34,7 @@ const StockTab = () => {
   const isAdmin = user?.role === 'admin';
   const t = getTranslations(user?.username);
 
-  const { data: stockData, isLoading } = useQuery({
+  const { data: stockData, isLoading, refetch } = useQuery({
     queryKey: ['stock-overview'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -113,6 +114,9 @@ const StockTab = () => {
       </div>
     );
   }
+
+  // Sem dados (rede em baixo) não se mostra um total de 0
+  if (!stockData) return <LoadError message={t.loadError} retry={t.retry} onRetry={() => refetch()} />;
 
   return (
     <div className="p-4 space-y-3 max-w-2xl mx-auto largo-pc">

@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { getTranslations } from '@/lib/i18n';
+import LoadError from '@/components/LoadError';
 import { estornarMovimento } from '@/lib/movimentos';
 import { isConsulta } from '@/lib/constants';
 import {
@@ -43,7 +44,7 @@ const HistoryTab = () => {
   // os movimentos mais antigos de uma cesta ou de um modelo.
   const search = filter.trim().replace(/[,()*%\\]/g, ' ').trim();
 
-  const { data: movements, isLoading } = useQuery({
+  const { data: movements, isLoading, isError, refetch } = useQuery({
     queryKey: ['movements', search],
     queryFn: async () => {
       let query = supabase.from('movements').select('*').order('created_at', { ascending: false });
@@ -188,7 +189,9 @@ const HistoryTab = () => {
         />
       </div>
 
-      {!filteredMovements?.length && (
+      {isError && <LoadError message={t.loadError} retry={t.retry} onRetry={() => refetch()} />}
+
+      {!isError && !filteredMovements?.length && (
         <p className="text-muted-foreground text-sm text-center py-8">{t.noMovements}</p>
       )}
 

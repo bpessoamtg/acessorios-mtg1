@@ -129,6 +129,13 @@ const pt = {
   from: 'De:',
   to: 'Para:',
 
+  // Leituras que falham e campos de lista
+  loadError: 'Não foi possível carregar. Verifique a rede.',
+  retry: 'Tentar outra vez',
+  cestaNotLoaded: 'Não foi possível ler o que está na cesta. Nada foi gravado: tente outra vez.',
+  checking: 'A verificar a cesta...',
+  notInList: (v: string) => `"${v}" não está na lista. Escolha uma opção.`,
+
   // Login
   loginTitle: 'Gestão de Stock',
   loginSubtitle: 'Controlo de parque',
@@ -262,6 +269,13 @@ const en: typeof pt = {
   reversalNoNetwork: 'No network — the reversal was NOT saved',
   from: 'From:',
   to: 'To:',
+
+  // Failed reads and list fields
+  loadError: 'Could not load. Check the network.',
+  retry: 'Try again',
+  cestaNotLoaded: 'Could not read what is in the cesta. Nothing was saved: try again.',
+  checking: 'Checking the cesta...',
+  notInList: (v: string) => `"${v}" is not in the list. Pick an option.`,
 
   loginTitle: 'Stock Management',
   loginSubtitle: 'Yard control',

@@ -13,7 +13,7 @@ import { getTranslations } from '@/lib/i18n';
 import ComboboxField from '@/components/ComboboxField';
 import ScanCestaButton from '@/components/ScanCestaButton';
 import { useModelOptions, useCestaOptions, useFiadaOptions } from '@/hooks/useFieldOptions';
-import { useCestaContents } from '@/hooks/useCestaContents';
+import { lerCesta, useCestaContents } from '@/hooks/useCestaContents';
 import { isSameLocation, wholeCestaQuantity } from '@/lib/transfer';
 import { gravarMovimento, totalNaCesta } from '@/lib/movimentos';
 import { modeloCorresponde } from '@/lib/modelos';
@@ -50,6 +50,7 @@ const MovementTab = () => {
   const [fiadaDestino, setFiadaDestino] = useState('');
   const [notas, setNotas] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
 
   const [showOvDialog, setShowOvDialog] = useState(false);
   const [ovValue, setOvValue] = useState('');
@@ -105,6 +106,7 @@ const MovementTab = () => {
 
   const trySubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isChecking) return;
     if (!modelo || !quantidade || !cesta || !fiada) {
       toast.error(t.fillRequired);
       return;
@@ -138,7 +140,20 @@ const MovementTab = () => {
     const qty = parseInt(quantidade);
     const chave = JSON.stringify([tipo, modelo, quantidade, cesta, fiada, cestaDestino, fiadaDestino, extraNote || '']);
     if (!pedido.current || pedido.current.chave !== chave) pedido.current = { chave, id: crypto.randomUUID() };
-    const currentQty = totalNaCesta(cestaContents, modelo, fiada);
+    // A pergunta "ficará N un." só se faz com o que está na cesta agora. Com a
+    // lista ainda por carregar dava uma conta errada, e corrigi-la mudava o stock.
+    setIsChecking(true);
+    let naCesta: Awaited<ReturnType<typeof lerCesta>>;
+    try {
+      naCesta = await lerCesta(cesta);
+    } catch (error) {
+      console.error(error);
+      toast.error(t.cestaNotLoaded, { duration: 6000 });
+      return;
+    } finally {
+      setIsChecking(false);
+    }
+    const currentQty = totalNaCesta(naCesta, modelo, fiada);
     const remaining = tipo === 'entrada' ? currentQty + qty : currentQty - qty;
 
     setPendingExtraNote(extraNote);
@@ -259,9 +274,12 @@ const MovementTab = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={trySubmit} className="space-y-4">
+          <form onSubmit={trySubmit}>
+            {/* Enquanto se lê a cesta não se muda nada: a pergunta é sobre estes valores */}
+            <fieldset disabled={isChecking} className="space-y-4 min-w-0">
             <div className="grid grid-cols-[3fr_2fr] gap-3">
               <ComboboxField
+                notInList={t.notInList}
                 label={isTransfer ? t.cestaOrigin : t.cesta}
                 value={cesta}
                 onChange={pickCesta}
@@ -271,6 +289,7 @@ const MovementTab = () => {
                 display={shortCesta}
               />
               <ComboboxField
+                notInList={t.notInList}
                 label={isTransfer ? t.fiadaOrigin : t.fiada}
                 value={fiada}
                 onChange={setFiada}
@@ -303,6 +322,7 @@ const MovementTab = () => {
             )}
 
             <ComboboxField
+              notInList={t.notInList}
               label={t.model}
               value={modelo}
               onChange={setModelo}
@@ -310,6 +330,7 @@ const MovementTab = () => {
               placeholder={t.searchModel}
               matches={(m, p) => modeloCorresponde(m, p, sapsDoModelo.get(m))}
               hint={(m) => (sapsDoModelo.get(m) ?? []).join(' · ')}
+              codes={(m) => sapsDoModelo.get(m) ?? []}
             />
 
             <div>
@@ -327,6 +348,7 @@ const MovementTab = () => {
             {isTransfer && (
               <div className="grid grid-cols-[3fr_2fr] gap-3 pt-2 border-t border-border">
                 <ComboboxField
+                  notInList={t.notInList}
                   label={t.cestaDest}
                   value={cestaDestino}
                   onChange={pickCestaDestino}
@@ -336,6 +358,7 @@ const MovementTab = () => {
                   display={shortCesta}
                 />
                 <ComboboxField
+                  notInList={t.notInList}
                   label={t.fiadaDest}
                   value={fiadaDestino}
                   onChange={setFiadaDestino}
@@ -356,13 +379,16 @@ const MovementTab = () => {
             </div>
 
             {/* O botão diz o que vai acontecer: "Retirar 24 un. de CB347" */}
-            <Button type="submit" className={`w-full h-14 text-base font-bold ${TYPE_STYLE[tipo]?.button ?? ''}`} disabled={isSubmitting}>
+            <Button type="submit" className={`w-full h-14 text-base font-bold ${TYPE_STYLE[tipo]?.button ?? ''}`} disabled={isSubmitting || isChecking}>
               {isSubmitting
                 ? t.registering
+                : isChecking
+                ? t.checking
                 : parseInt(quantidade) > 0 && cesta && (!isTransfer || cestaDestino)
                   ? t.confirmAction(tipo, parseInt(quantidade), [fiada, shortCesta(cesta)].filter(Boolean).join(' '),[fiadaDestino, shortCesta(cestaDestino)].filter(Boolean).join(' '))
                   : t.confirmMovement}
             </Button>
+            </fieldset>
           </form>
         </CardContent>
       </Card>
