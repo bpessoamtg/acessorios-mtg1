@@ -12,10 +12,11 @@ ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Anyone can read app_users" ON public.app_users FOR SELECT USING (true);
 
 -- Insert the 3 users
+-- (os PIN iniciais foram tirados daqui: o repositório é público)
 INSERT INTO public.app_users (username, password) VALUES
-  ('Carmona', '1112'),
-  ('Deepak', '2222'),
-  ('Admin', '1745');
+  ('Carmona', gen_random_uuid()::text),
+  ('Deepak', gen_random_uuid()::text),
+  ('Admin', gen_random_uuid()::text);
 
 -- Create stock_items table (current state of baskets)
 CREATE TABLE public.stock_items (
